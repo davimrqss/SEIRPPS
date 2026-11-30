@@ -3,8 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CreditCard, FileSpreadsheet, FileText, Grid2X2, List, Plus } from "lucide-react";
+import { CreditCard, FileSpreadsheet, FileText, Grid2X2, List, Plus, Search } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ import { previewGuia, previewGuias } from "@/lib/guiaPdf";
 import { fmtBRL } from "@/lib/format";
 import { resumirPagamentos } from "@/lib/guiaCalculations";
 import { safeErrorMessage } from "@/lib/safeError";
+import { correspondeNomeGuia } from "@/lib/guiaFilters";
 import { FolhaActions } from "@/components/FolhaActions";
 import {
   BarraSelecao, BotaoExcluirSelecionados, CheckboxTodos, ConfirmarExclusaoEmMassa,
@@ -39,6 +41,7 @@ export default function GuiasPDF() {
   const [mes, setMes] = useState("todos");
   const [orgao, setOrgao] = useState("todos");
   const [situacao, setSituacao] = useState("todos");
+  const [pesquisa, setPesquisa] = useState("");
   const [modo, setModo] = useState<"grade" | "lista">("grade");
   const [excluirVarias, setExcluirVarias] = useState(false);
   const [excluindoVarias, setExcluindoVarias] = useState(false);
@@ -67,10 +70,11 @@ export default function GuiasPDF() {
   const meses = useMemo(() => [...new Set(guias.map((g) => competenciaGuia(g)))].sort().reverse(), [guias]);
   const linhas = useMemo(() => guias.map((guia) => ({ guia, resumo: resumirPagamentos(guia, pagamentos) })).filter(({ guia, resumo }) => {
     const statusGeral = resumo.paga ? "pago" : (resumo.statusServidor === "parcial" || resumo.statusPatronal === "parcial") ? "parcial" : "pendente";
-    return (mes === "todos" || competenciaGuia(guia) === mes) &&
+    return correspondeNomeGuia(guia.centro_custo, pesquisa) &&
+      (mes === "todos" || competenciaGuia(guia) === mes) &&
       (orgao === "todos" || guia.orgao_id === orgao) &&
       (situacao === "todos" || statusGeral === situacao);
-  }), [guias, pagamentos, mes, orgao, situacao]);
+  }), [guias, pagamentos, mes, orgao, situacao, pesquisa]);
 
   const selecao = useSelecao(linhas.map(({ guia }) => guia.id));
   const guiasSelecionadas = linhas.filter(({ guia }) => selecao.estaMarcado(guia.id)).map(({ guia }) => guia);
@@ -110,6 +114,10 @@ export default function GuiasPDF() {
       {canEditFolhas && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => navigate("/guias/importar")}><FileSpreadsheet className="mr-2 h-4 w-4" />Importar planilha</Button><Button onClick={() => navigate("/guias/cadastrar")}><Plus className="mr-2 h-4 w-4" />Cadastrar Guia</Button></div>}
     </div>
     <Card><CardHeader><CardTitle className="text-base">Filtros</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-4">
+      <div className="relative md:col-span-4">
+        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+        <Input type="search" aria-label="Pesquisar guias pelo nome" placeholder="Pesquisar guias pelo nome" value={pesquisa} onChange={(event) => setPesquisa(event.target.value)} className="pl-9" />
+      </div>
       <Select value={mes} onValueChange={setMes}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os meses</SelectItem>{meses.map((item) => <SelectItem key={item} value={item}>{mesBR(item)}</SelectItem>)}</SelectContent></Select>
       <Select value={orgao} onValueChange={setOrgao}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os órgãos</SelectItem>{orgaos.map((item) => <SelectItem key={item.id} value={item.id}>{item.nome}</SelectItem>)}</SelectContent></Select>
       <Select value={situacao} onValueChange={setSituacao}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todas as situações</SelectItem><SelectItem value="pendente">Pendente</SelectItem><SelectItem value="parcial">Parcial</SelectItem><SelectItem value="pago">Pago</SelectItem></SelectContent></Select>

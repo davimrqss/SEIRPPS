@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { CheckCircle, Download, FileText, TrendingUp, UserRound, Building2 } from "lucide-react";
+import { CheckCircle, ChevronDown, Download, FileText, TrendingUp, UserRound, Building2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, XAxis, YAxis } from "recharts";
@@ -14,6 +16,7 @@ import { useOrgaos } from "@/hooks/useCadastros";
 import { fmtBRL } from "@/lib/format";
 import { resumirPagamentos } from "@/lib/guiaCalculations";
 import { downloadRelatorioMensal, type LinhaRelatorio } from "@/lib/relatorioPdf";
+import { correspondeOrgao } from "@/lib/guiaFilters";
 
 const mesBR = (mes: string) => new Date(`${mes}-01T00:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
@@ -32,7 +35,9 @@ export default function Dashboard() {
   const { data: caixa } = useCaixaAtiva();
   const { data: orgaos = [] } = useOrgaos();
   const [mes, setMes] = useState("todos");
-  const [orgao, setOrgao] = useState("todos");
+  const [selecaoOrgaos, setSelecaoOrgaos] = useState<{ caixaId: string | null; ids: string[] | null }>({ caixaId: activeCaixaId, ids: null });
+  const orgaosSelecionados = selecaoOrgaos.caixaId === activeCaixaId ? selecaoOrgaos.ids : null;
+  const selecionarOrgaos = (ids: string[] | null) => setSelecaoOrgaos({ caixaId: activeCaixaId, ids });
 
   const { data: guias = [], isLoading } = useQuery({
     queryKey: ["folhas-dashboard", activeCaixaId],
@@ -56,7 +61,22 @@ export default function Dashboard() {
   });
 
   const meses = useMemo(() => [...new Set(guias.map((g) => competenciaGuia(g)))].sort().reverse(), [guias]);
-  const filtradas = useMemo(() => guias.filter((g) => (mes === "todos" || competenciaGuia(g) === mes) && (orgao === "todos" || g.orgao_id === orgao)), [guias, mes, orgao]);
+  const opcoesOrgaos = useMemo(() => {
+    const opcoes = new Map(orgaos.map((item) => [item.id, { id: item.id, nome: item.nome }]));
+    guias.forEach((guia) => {
+      const id = guia.orgao_id ?? guia.orgao;
+      if (!opcoes.has(id)) opcoes.set(id, { id, nome: guia.orgao });
+    });
+    return [...opcoes.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }, [orgaos, guias]);
+  const todosOrgaos = orgaosSelecionados === null;
+  const alternarOrgao = (id: string) => {
+    const atuais = orgaosSelecionados ?? opcoesOrgaos.map((item) => item.id);
+    const novos = atuais.includes(id) ? atuais.filter((item) => item !== id) : [...atuais, id];
+    selecionarOrgaos(opcoesOrgaos.every((item) => novos.includes(item.id)) ? null : novos);
+  };
+  const rotuloOrgaos = todosOrgaos ? "Todos os órgãos" : orgaosSelecionados.length === 0 ? "Nenhum órgão" : orgaosSelecionados.length === 1 ? opcoesOrgaos.find((item) => item.id === orgaosSelecionados[0])?.nome ?? "1 órgão selecionado" : `${orgaosSelecionados.length} órgãos selecionados`;
+  const filtradas = useMemo(() => guias.filter((g) => (mes === "todos" || competenciaGuia(g) === mes) && correspondeOrgao(g, orgaosSelecionados)), [guias, mes, orgaosSelecionados]);
   const resumos = useMemo(() => [...filtradas].sort((a, b) => competenciaGuia(b).localeCompare(competenciaGuia(a))).map((guia) => ({ guia, resumo: resumirPagamentos(guia, pagamentos) })), [filtradas, pagamentos]);
   const total = resumos.reduce((acc, { resumo }) => ({
     devidoServidor: acc.devidoServidor + resumo.devidoServidor, pagoServidor: acc.pagoServidor + resumo.pagoServidor,
@@ -156,23 +176,30 @@ return (
           </SelectContent>
         </Select>
 
-        <Select value={orgao} onValueChange={setOrgao}>
-          <SelectTrigger className="min-w-52">
-            <SelectValue />
-          </SelectTrigger>
-
-          <SelectContent>
-            <SelectItem value="todos">
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" aria-label={`Órgãos do relatório: ${rotuloOrgaos}`} className="h-10 w-full min-w-0 justify-between gap-2 sm:w-64">
+              <span className="truncate">{rotuloOrgaos}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] p-3">
+            <p className="mb-3 text-sm font-semibold">Órgãos do relatório</p>
+            <label className="flex cursor-pointer items-center gap-2 border-b border-border pb-3 text-sm">
+              <Checkbox checked={todosOrgaos ? true : orgaosSelecionados.length ? "indeterminate" : false} onCheckedChange={() => selecionarOrgaos(todosOrgaos ? [] : null)} />
               Todos os órgãos
-            </SelectItem>
-
-            {orgaos.map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                {item.nome}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            </label>
+            <div className="max-h-64 space-y-3 overflow-y-auto pt-3">
+              {opcoesOrgaos.map((item) => (
+                <label key={item.id} className="flex cursor-pointer items-start gap-2 text-sm">
+                  <Checkbox className="mt-0.5" checked={todosOrgaos || orgaosSelecionados.includes(item.id)} onCheckedChange={() => alternarOrgao(item.id)} />
+                  <span className="min-w-0 break-words">{item.nome}</span>
+                </label>
+              ))}
+              {!opcoesOrgaos.length && <p className="text-sm text-muted-foreground">Nenhum órgão cadastrado.</p>}
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
     </div>
 
