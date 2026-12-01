@@ -14,7 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCaixaAtiva } from "@/hooks/useCaixa";
 import { useOrgaos } from "@/hooks/useCadastros";
 import { fmtBRL } from "@/lib/format";
-import { resumirPagamentos } from "@/lib/guiaCalculations";
+import { resumirPagamentos, saldoDevedorConsolidado } from "@/lib/guiaCalculations";
 import { downloadRelatorioMensal, type LinhaRelatorio } from "@/lib/relatorioPdf";
 import { correspondeOrgao } from "@/lib/guiaFilters";
 
@@ -78,12 +78,6 @@ export default function Dashboard() {
   const rotuloOrgaos = todosOrgaos ? "Todos os órgãos" : orgaosSelecionados.length === 0 ? "Nenhum órgão" : orgaosSelecionados.length === 1 ? opcoesOrgaos.find((item) => item.id === orgaosSelecionados[0])?.nome ?? "1 órgão selecionado" : `${orgaosSelecionados.length} órgãos selecionados`;
   const filtradas = useMemo(() => guias.filter((g) => (mes === "todos" || competenciaGuia(g) === mes) && correspondeOrgao(g, orgaosSelecionados)), [guias, mes, orgaosSelecionados]);
   const resumos = useMemo(() => [...filtradas].sort((a, b) => competenciaGuia(b).localeCompare(competenciaGuia(a))).map((guia) => ({ guia, resumo: resumirPagamentos(guia, pagamentos) })), [filtradas, pagamentos]);
-  const total = resumos.reduce((acc, { resumo }) => ({
-    devidoServidor: acc.devidoServidor + resumo.devidoServidor, pagoServidor: acc.pagoServidor + resumo.pagoServidor,
-    saldoServidor: acc.saldoServidor + resumo.saldoServidor, devidoPatronal: acc.devidoPatronal + resumo.devidoPatronal,
-    pagoPatronal: acc.pagoPatronal + resumo.pagoPatronal, saldoPatronal: acc.saldoPatronal + resumo.saldoPatronal,
-  }), { devidoServidor: 0, pagoServidor: 0, saldoServidor: 0, devidoPatronal: 0, pagoPatronal: 0, saldoPatronal: 0 });
-
   const relatorio = useMemo<LinhaRelatorio[]>(() => {
     const grupos = new Map<string, LinhaRelatorio>();
     resumos.forEach(({ guia, resumo }) => {
@@ -92,11 +86,20 @@ export default function Dashboard() {
       atual.remuneracao += Number(guia.remuneracao); atual.base += Number(guia.base_calculo);
       atual.devidoServidor += resumo.devidoServidor; atual.devidoPatronal += resumo.devidoPatronal;
       atual.pagoServidor += resumo.pagoServidor; atual.pagoPatronal += resumo.pagoPatronal;
-      atual.saldoServidor += resumo.saldoServidor; atual.saldoPatronal += resumo.saldoPatronal;
       grupos.set(key, atual);
     });
-    return [...grupos.values()].sort((a, b) => b.mes.localeCompare(a.mes) || a.orgao.localeCompare(b.orgao));
+    return [...grupos.values()].map((linha) => ({
+      ...linha,
+      saldoServidor: saldoDevedorConsolidado(linha.devidoServidor, linha.pagoServidor),
+      saldoPatronal: saldoDevedorConsolidado(linha.devidoPatronal, linha.pagoPatronal),
+    })).sort((a, b) => b.mes.localeCompare(a.mes) || a.orgao.localeCompare(b.orgao));
   }, [resumos]);
+
+  const total = relatorio.reduce((acc, linha) => ({
+    devidoServidor: acc.devidoServidor + linha.devidoServidor, pagoServidor: acc.pagoServidor + linha.pagoServidor,
+    saldoServidor: acc.saldoServidor + linha.saldoServidor, devidoPatronal: acc.devidoPatronal + linha.devidoPatronal,
+    pagoPatronal: acc.pagoPatronal + linha.pagoPatronal, saldoPatronal: acc.saldoPatronal + linha.saldoPatronal,
+  }), { devidoServidor: 0, pagoServidor: 0, saldoServidor: 0, devidoPatronal: 0, pagoPatronal: 0, saldoPatronal: 0 });
 
   const colunas = useMemo(() => {
     const porMes = new Map<string, { mes: string; pago: number; aberto: number }>();

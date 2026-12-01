@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extrairGuias, linhasParaTexto, type MapaColunas } from "@/lib/planilhaGuias";
+import { abasParaImportacao, extrairGuias, linhasParaTexto, type AbaPlanilha, type MapaColunas } from "@/lib/planilhaGuias";
 
 const mapa: MapaColunas = {
   linha_cabecalho: 3, descricao: 2, remuneracao: 3, base_calculo: 4, salario_familia: 5, salario_maternidade: 6,
@@ -14,6 +14,14 @@ const aba = linhasParaTexto([
   [null, "TOTAL", 119238.59, 85629.76, 0, 0, 0, 9419.28, 11568.62, 9419.28, null],
   [null, "80000 SECRETARIA DEPOIS DO TOTAL", 6000, 6000, null, null, null, 660, 810.6, null, null],
 ], 3);
+
+describe("seleção dos meses da planilha", () => {
+  it("importa janeiro e março juntos, mantendo fevereiro de fora", () => {
+    const abas = ["janeiro", "fevereiro", "março"].map((nome): AbaPlanilha => ({ nome, texto: "", linhas: new Map() }));
+    expect(abasParaImportacao(abas, ["janeiro", "março"]).map((aba) => aba.nome)).toEqual(["janeiro", "março"]);
+    expect(abasParaImportacao(abas, abas.map((aba) => aba.nome))).toHaveLength(3);
+  });
+});
 
 describe("planilha de guias", () => {
   it("mantém o número real da linha do Excel e ignora linhas vazias", () => {

@@ -1,6 +1,7 @@
 # Alterações solicitadas
-- [x] Pesquisa por nome em Guias de Recolhimento, combinada com filtros e modos de exibição.
-- [x] Seleção de órgãos por caixas de seleção no Dashboard e no relatório PDF, para todas as caixas.
-- [x] Validar filtros e verificar erros antes de concluir: nove testes passaram e a prévia compilou sem erros.
+- [x] Consolidar devidos e pagamentos por órgão e mês antes de calcular o saldo do Dashboard e do PDF.
+- [x] Lançar servidor e patronal juntos e editar pagamentos já registrados.
+- [x] Selecionar um, vários ou todos os meses da planilha, com datas próprias por mês.
+- [x] Testar as regras alteradas e verificar a prévia.
 
-Limitação de verificação: não foi possível acessar as telas autenticadas de Guias e Dashboard com uma sessão real; o Supabase externo não permite gerar sessão pelo ambiente de testes.
+Verificação: testes automatizados cobrem o exemplo de R$ 23 mil pagos para R$ 35 mil devidos, lançamento conjunto, edição e seleção de meses. Não foi possível entrar com uma conta real no Preview neste projeto.

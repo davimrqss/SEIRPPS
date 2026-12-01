@@ -52,6 +52,11 @@ export function calcularValoresGuia(guia: Guia) {
   };
 }
 
+/** Compensa pagamentos agrupados: o saldo só é calculado depois de somar o grupo. */
+export function saldoDevedorConsolidado(devido: number, pago: number) {
+  return Math.max(0, round(devido - pago));
+}
+
 export function resumirPagamentos(guia: Guia, pagamentos: Pagamento[]) {
   const valores = calcularValoresGuia(guia);
   const pagos = pagamentos.filter((p) => p.folha_id === guia.id).reduce(

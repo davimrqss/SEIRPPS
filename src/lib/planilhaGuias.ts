@@ -28,6 +28,12 @@ export function isAbaMensal(nome: string) {
   return MESES.includes(n) || /^13/.test(n);
 }
 
+/** Mantém a ordem original da planilha e permite importar vários meses na mesma revisão. */
+export function abasParaImportacao(abas: AbaPlanilha[], nomesSelecionados: string[]) {
+  const selecionados = new Set(nomesSelecionados);
+  return abas.filter((aba) => selecionados.has(aba.nome));
+}
+
 /** Convert raw sheet rows into compact tab-separated text keeping the real Excel row numbers. */
 export function linhasParaTexto(linhas: unknown[][], primeiraLinha = 1): Omit<AbaPlanilha, "nome"> {
   const mapa = new Map<number, string[]>();
