@@ -37,6 +37,7 @@ export type Database = {
           uf: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           aliquota_correcao?: number
           aliquota_patronal?: number
@@ -94,6 +95,7 @@ export type Database = {
           orgao_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           caixa_id: string
           codigo: string
@@ -139,6 +141,7 @@ export type Database = {
           nome: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           caixa_id: string
           created_at?: string
@@ -199,6 +202,7 @@ export type Database = {
           valor_suplementar: number
           vencimento: string
         }
+        ComputedFields: never
         Insert: {
           aliquota_correcao_patronal?: number
           aliquota_correcao_servidor?: number
@@ -301,6 +305,7 @@ export type Database = {
           uf: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           caixa_id: string
           cep?: string | null
@@ -351,6 +356,7 @@ export type Database = {
           valor_pago: number
           valor_recebido: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -395,6 +401,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           caixa_id?: string | null
@@ -438,6 +445,7 @@ export type Database = {
           user_id: string
           valor_solicitado: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -467,6 +475,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
