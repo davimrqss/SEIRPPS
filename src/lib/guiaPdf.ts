@@ -135,6 +135,7 @@ function drawGuia(
   };
 
   // ---------- Logo da caixa: centralizada e proporcional ----------
+  const razao = (caixa.razao_social || "-").toUpperCase();
   const cabecalho = () => {
   let y = 30;
   if (logoDataUrl) {
@@ -152,7 +153,6 @@ function drawGuia(
       /* logo inválida: segue sem imagem */
     }
   }
-  const razao = (caixa.razao_social || "-").toUpperCase();
   text(razao, MID, y + 4, { align: "center", bold: true, size: 11 });
   return y + 20;
   };
