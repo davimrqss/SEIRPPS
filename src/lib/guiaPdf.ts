@@ -87,7 +87,7 @@ export function buildGuiaPDF(
   return buildGuiasPDF([folha], caixa, logoDataUrl);
 }
 
-/** Gera um único PDF com uma guia por página, na ordem recebida. */
+/** Gera um único PDF; cada guia ocupa duas páginas: servidor e depois patronal. */
 export function buildGuiasPDF(
   folhas: GuiaFolha[],
   caixa: GuiaCaixa = {},
@@ -135,6 +135,7 @@ function drawGuia(
   };
 
   // ---------- Logo da caixa: centralizada e proporcional ----------
+  const cabecalho = () => {
   let y = 30;
   if (logoDataUrl) {
     try {
@@ -153,7 +154,9 @@ function drawGuia(
   }
   const razao = (caixa.razao_social || "-").toUpperCase();
   text(razao, MID, y + 4, { align: "center", bold: true, size: 11 });
-  y += 20;
+  return y + 20;
+  };
+  let y = cabecalho();
 
   // ---------- Dados ----------
   const bruto = n(folha.remuneracao);
@@ -256,7 +259,11 @@ function drawGuia(
     { label: "VALOR A SER PAGO", value: brl(calc.devidoServidor) },
   ];
 
-  y = drawSection("GUIA SERVIDOR", servidorLeft, servidorRight, y) + 20;
+  drawSection("GUIA SERVIDOR", servidorLeft, servidorRight, y);
+
+  // Patronal sempre em uma folha própria.
+  doc.addPage();
+  y = cabecalho();
 
   // ---------- Guia Patronal ----------
   const patronalLeft: Row[] = [

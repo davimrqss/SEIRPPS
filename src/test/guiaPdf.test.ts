@@ -29,7 +29,7 @@ describe("Nome do arquivo da guia", () => {
 });
 
 describe("PDF de várias guias", () => {
-  it("gera uma página por guia selecionada", () => {
-    expect(buildGuiasPDF([guia("A"), guia("B"), guia("C")]).getNumberOfPages()).toBe(3);
+  it("gera servidor e patronal em folhas separadas para cada guia", () => {
+    expect(buildGuiasPDF([guia("A"), guia("B"), guia("C")]).getNumberOfPages()).toBe(6);
   });
 });
