@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { correspondeNomeGuia, correspondeOrgao } from "@/lib/guiaFilters";
+import { correspondeGrupoGuia, correspondeNomeGuia, correspondeOrgao } from "@/lib/guiaFilters";
+
+describe("Filtro de grupo das guias", () => {
+  const normal = { is_13: false, grupo_folha: "1 - Normal", data_emissao: "2026-12-10" };
+  const decimo = { is_13: true, grupo_folha: "2 - 13° Salário", data_emissao: "2026-12-10" };
+  it("separa 13º e normal mesmo com emissão no mesmo mês de dezembro", () => {
+    expect([normal, decimo].filter((guia) => correspondeGrupoGuia(guia, "13"))).toEqual([decimo]);
+    expect([normal, decimo].filter((guia) => correspondeGrupoGuia(guia, "normal"))).toEqual([normal]);
+  });
+  it("mantém ambos ao selecionar todos os grupos", () => {
+    expect([normal, decimo].filter((guia) => correspondeGrupoGuia(guia, "todos"))).toEqual([normal, decimo]);
+  });
+  it("reconhece o 13º pelo indicador ou pelo grupo cadastrado, não pela data", () => {
+    expect(correspondeGrupoGuia({ is_13: true }, "13")).toBe(true);
+    expect(correspondeGrupoGuia({ grupo_folha: "2 - 13° Salário" }, "13")).toBe(true);
+    expect(correspondeGrupoGuia(normal, "13")).toBe(false);
+  });
+});
 
 describe("Pesquisa de guias pelo nome", () => {
   it("encontra parte do nome ignorando acentos e maiúsculas", () => {

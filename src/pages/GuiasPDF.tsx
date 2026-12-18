@@ -19,7 +19,7 @@ import { previewGuia, previewGuias } from "@/lib/guiaPdf";
 import { fmtBRL } from "@/lib/format";
 import { resumirPagamentos } from "@/lib/guiaCalculations";
 import { safeErrorMessage } from "@/lib/safeError";
-import { correspondeNomeGuia } from "@/lib/guiaFilters";
+import { correspondeGrupoGuia, correspondeNomeGuia, guiaDecimoTerceiro } from "@/lib/guiaFilters";
 import { FolhaActions } from "@/components/FolhaActions";
 import {
   BarraSelecao, BotaoExcluirSelecionados, CheckboxTodos, ConfirmarExclusaoEmMassa,
@@ -41,6 +41,7 @@ export default function GuiasPDF() {
   const [mes, setMes] = useState("todos");
   const [orgao, setOrgao] = useState("todos");
   const [situacao, setSituacao] = useState("todos");
+  const [grupo, setGrupo] = useState("todos");
   const [pesquisa, setPesquisa] = useState("");
   const [modo, setModo] = useState<"grade" | "lista">("grade");
   const [excluirVarias, setExcluirVarias] = useState(false);
@@ -71,10 +72,11 @@ export default function GuiasPDF() {
   const linhas = useMemo(() => guias.map((guia) => ({ guia, resumo: resumirPagamentos(guia, pagamentos) })).filter(({ guia, resumo }) => {
     const statusGeral = resumo.paga ? "pago" : (resumo.statusServidor === "parcial" || resumo.statusPatronal === "parcial") ? "parcial" : "pendente";
     return correspondeNomeGuia(guia.centro_custo, pesquisa) &&
+      correspondeGrupoGuia(guia, grupo) &&
       (mes === "todos" || competenciaGuia(guia) === mes) &&
       (orgao === "todos" || guia.orgao_id === orgao) &&
       (situacao === "todos" || statusGeral === situacao);
-  }), [guias, pagamentos, mes, orgao, situacao, pesquisa]);
+  }), [guias, pagamentos, mes, orgao, situacao, pesquisa, grupo]);
 
   const selecao = useSelecao(linhas.map(({ guia }) => guia.id));
   const guiasSelecionadas = linhas.filter(({ guia }) => selecao.estaMarcado(guia.id)).map(({ guia }) => guia);
@@ -121,6 +123,7 @@ export default function GuiasPDF() {
       <Select value={mes} onValueChange={setMes}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os meses</SelectItem>{meses.map((item) => <SelectItem key={item} value={item}>{mesBR(item)}</SelectItem>)}</SelectContent></Select>
       <Select value={orgao} onValueChange={setOrgao}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os órgãos</SelectItem>{orgaos.map((item) => <SelectItem key={item.id} value={item.id}>{item.nome}</SelectItem>)}</SelectContent></Select>
       <Select value={situacao} onValueChange={setSituacao}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todas as situações</SelectItem><SelectItem value="pendente">Pendente</SelectItem><SelectItem value="parcial">Parcial</SelectItem><SelectItem value="pago">Pago</SelectItem></SelectContent></Select>
+      <Select value={grupo} onValueChange={setGrupo}><SelectTrigger aria-label="Grupo da guia"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os grupos</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="13">13º Salário</SelectItem></SelectContent></Select>
       <div className="flex rounded-md border border-border p-1"><Button type="button" variant={modo === "grade" ? "secondary" : "ghost"} size="sm" className="flex-1" onClick={() => setModo("grade")}><Grid2X2 className="mr-2 h-4 w-4" />Grade</Button><Button type="button" variant={modo === "lista" ? "secondary" : "ghost"} size="sm" className="flex-1" onClick={() => setModo("lista")}><List className="mr-2 h-4 w-4" />Lista</Button></div>
     </CardContent></Card>
     {linhas.length > 0 && <div className="space-y-3">
@@ -137,7 +140,7 @@ export default function GuiasPDF() {
       <div className={modo === "grade" ? "grid gap-4 md:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>{linhas.map(({ guia, resumo }) => {
         const marcada = selecao.estaMarcado(guia.id);
         const actions = <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => previewGuia(guia, caixa ?? undefined, logoUrl)}><FileText className="mr-1 h-4 w-4" />PDF</Button>{canEditFolhas && <Button size="sm" onClick={() => navigate(`/guias/${guia.id}/pagamento`)}><CreditCard className="mr-1 h-4 w-4" />Pagamentos</Button>}{canEditFolhas && <FolhaActions folha={guia} />}</div>;
-        const titulo = <div className="flex items-start gap-3">{marcar(guia.id, guia.centro_custo)}<div><p className="font-semibold">{guia.centro_custo}</p><p className="text-sm text-muted-foreground">{guia.orgao} · {mesBR(competenciaGuia(guia))}</p></div></div>;
+        const titulo = <div className="flex items-start gap-3">{marcar(guia.id, guia.centro_custo)}<div><p className="font-semibold">{guia.centro_custo}</p><p className="text-sm text-muted-foreground">{guia.orgao} · {mesBR(competenciaGuia(guia))}</p>{guiaDecimoTerceiro(guia) && <Badge variant="secondary" className="mt-1">13º Salário</Badge>}</div></div>;
         if (modo === "lista") return <Card key={guia.id} className={marcada ? "border-primary" : undefined}><CardContent className="grid gap-4 p-4 lg:grid-cols-[1.2fr_1fr_1fr_auto] lg:items-center">{titulo}<ResumoParte nome="Servidor" devido={resumo.devidoServidor} pago={resumo.pagoServidor} saldo={resumo.saldoServidor} status={resumo.statusServidor} /><ResumoParte nome="Patronal" devido={resumo.devidoPatronal} pago={resumo.pagoPatronal} saldo={resumo.saldoPatronal} status={resumo.statusPatronal} /><div className="lg:max-w-[300px]">{actions}</div></CardContent></Card>;
         return <Card key={guia.id} className={marcada ? "border-primary" : undefined}><CardContent className="space-y-4 p-5">{titulo}<div className="grid gap-3 sm:grid-cols-2"><ResumoParte nome="Servidor" devido={resumo.devidoServidor} pago={resumo.pagoServidor} saldo={resumo.saldoServidor} status={resumo.statusServidor} /><ResumoParte nome="Patronal" devido={resumo.devidoPatronal} pago={resumo.pagoPatronal} saldo={resumo.saldoPatronal} status={resumo.statusPatronal} /></div>{resumo.pagamentoNaoClassificado > 0 && <p className="text-xs text-warning">Pagamento antigo sem classificação: {fmtBRL(resumo.pagamentoNaoClassificado)}</p>}{actions}</CardContent></Card>;
       })}</div>}
