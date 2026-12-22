@@ -28,27 +28,38 @@ vi.mock("@tanstack/react-query", () => ({
   }),
 }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("Busca de guias por grupo", () => {
-  it("combina dezembro e 13º nos modos grade e lista, permitindo voltar às normais", () => {
+  it("recolhe filtros e combina o calendário mensal com a caixa de 13º", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T12:00:00"));
     render(<MemoryRouter><GuiasPDF /></MemoryRouter>);
-    const filtroGrupo = screen.getByRole("option", { name: "Todos os grupos" }).closest("select")!;
-    const filtroMes = screen.getByRole("option", { name: "Todos os meses" }).closest("select")!;
-    fireEvent.change(filtroMes, { target: { value: "2026-12" } });
-    fireEvent.change(filtroGrupo, { target: { value: "13" } });
+    expect(screen.queryByRole("checkbox", { name: "Somente 13º Salário" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar por mês de emissão" }));
+    fireEvent.click(screen.getByRole("button", { name: "Próximo ano" }));
+    fireEvent.click(screen.getByRole("button", { name: "janeiro de 2027" }));
+    expect(screen.getByText("Nenhuma guia encontrada")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar por mês de emissão" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ano anterior" }));
+    fireEvent.click(screen.getByRole("button", { name: "dezembro de 2026" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Somente 13º Salário" }));
     expect(screen.getByText("Guia natalina")).toBeInTheDocument();
     expect(screen.queryByText("Guia mensal")).not.toBeInTheDocument();
-    expect(screen.getByText("13º Salário", { selector: "div" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Ocultar filtros/ }));
+    expect(screen.queryByRole("checkbox", { name: "Somente 13º Salário" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Lista$/ }));
     expect(screen.getByText("Guia natalina")).toBeInTheDocument();
     expect(screen.queryByText("Guia mensal")).not.toBeInTheDocument();
-    fireEvent.change(filtroGrupo, { target: { value: "normal" } });
+    fireEvent.click(screen.getByRole("button", { name: /Mostrar filtros/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Somente 13º Salário" }));
     expect(screen.getByText("Guia mensal")).toBeInTheDocument();
-    expect(screen.queryByText("Guia natalina")).not.toBeInTheDocument();
-    fireEvent.change(filtroGrupo, { target: { value: "todos" } });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Pesquisar guias pelo nome" }), { target: { value: "natalina" } });
     expect(screen.getByText("Guia natalina")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Pesquisar guias pelo nome" }), { target: { value: "natalina" } });
     expect(screen.queryByText("Guia mensal")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(screen.getByRole("button", { name: "Filtrar por mês de emissão" })).toHaveTextContent("Todos os meses");
+    vi.useRealTimers();
   });
 });

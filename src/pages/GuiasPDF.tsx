@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CreditCard, FileSpreadsheet, FileText, Grid2X2, List, Plus, Search } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, CreditCard, FileSpreadsheet, FileText, Grid2X2, List, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -41,7 +42,10 @@ export default function GuiasPDF() {
   const [mes, setMes] = useState("todos");
   const [orgao, setOrgao] = useState("todos");
   const [situacao, setSituacao] = useState("todos");
-  const [grupo, setGrupo] = useState("todos");
+  const [somente13, setSomente13] = useState(false);
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const [calendarioAberto, setCalendarioAberto] = useState(false);
+  const [anoCalendario, setAnoCalendario] = useState(new Date().getFullYear());
   const [pesquisa, setPesquisa] = useState("");
   const [modo, setModo] = useState<"grade" | "lista">("grade");
   const [excluirVarias, setExcluirVarias] = useState(false);
@@ -68,15 +72,14 @@ export default function GuiasPDF() {
     enabled: guias.length > 0,
   });
 
-  const meses = useMemo(() => [...new Set(guias.map((g) => competenciaGuia(g)))].sort().reverse(), [guias]);
   const linhas = useMemo(() => guias.map((guia) => ({ guia, resumo: resumirPagamentos(guia, pagamentos) })).filter(({ guia, resumo }) => {
     const statusGeral = resumo.paga ? "pago" : (resumo.statusServidor === "parcial" || resumo.statusPatronal === "parcial") ? "parcial" : "pendente";
     return correspondeNomeGuia(guia.centro_custo, pesquisa) &&
-      correspondeGrupoGuia(guia, grupo) &&
+      correspondeGrupoGuia(guia, somente13 ? "13" : "todos") &&
       (mes === "todos" || competenciaGuia(guia) === mes) &&
       (orgao === "todos" || guia.orgao_id === orgao) &&
       (situacao === "todos" || statusGeral === situacao);
-  }), [guias, pagamentos, mes, orgao, situacao, pesquisa, grupo]);
+  }), [guias, pagamentos, mes, orgao, situacao, pesquisa, somente13]);
 
   const selecao = useSelecao(linhas.map(({ guia }) => guia.id));
   const guiasSelecionadas = linhas.filter(({ guia }) => selecao.estaMarcado(guia.id)).map(({ guia }) => guia);
@@ -115,17 +118,38 @@ export default function GuiasPDF() {
       <div><h1 className="text-2xl font-bold text-foreground">Guias de Recolhimento</h1></div>
       {canEditFolhas && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => navigate("/guias/importar")}><FileSpreadsheet className="mr-2 h-4 w-4" />Importar planilha</Button><Button onClick={() => navigate("/guias/cadastrar")}><Plus className="mr-2 h-4 w-4" />Cadastrar Guia</Button></div>}
     </div>
-    <Card><CardHeader><CardTitle className="text-base">Filtros</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-4">
-      <div className="relative md:col-span-4">
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="relative min-w-[200px] flex-1">
         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
         <Input type="search" aria-label="Pesquisar guias pelo nome" placeholder="Pesquisar guias pelo nome" value={pesquisa} onChange={(event) => setPesquisa(event.target.value)} className="pl-9" />
       </div>
-      <Select value={mes} onValueChange={setMes}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os meses</SelectItem>{meses.map((item) => <SelectItem key={item} value={item}>{mesBR(item)}</SelectItem>)}</SelectContent></Select>
-      <Select value={orgao} onValueChange={setOrgao}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os órgãos</SelectItem>{orgaos.map((item) => <SelectItem key={item.id} value={item.id}>{item.nome}</SelectItem>)}</SelectContent></Select>
-      <Select value={situacao} onValueChange={setSituacao}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todas as situações</SelectItem><SelectItem value="pendente">Pendente</SelectItem><SelectItem value="parcial">Parcial</SelectItem><SelectItem value="pago">Pago</SelectItem></SelectContent></Select>
-      <Select value={grupo} onValueChange={setGrupo}><SelectTrigger aria-label="Grupo da guia"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os grupos</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="13">13º Salário</SelectItem></SelectContent></Select>
+      <Button variant="outline" aria-expanded={filtrosAbertos} aria-controls="filtros-guias" onClick={() => setFiltrosAbertos(!filtrosAbertos)}>
+        <SlidersHorizontal className="mr-2 h-4 w-4" />{filtrosAbertos ? "Ocultar filtros" : "Mostrar filtros"}
+        {(mes !== "todos" || orgao !== "todos" || situacao !== "todos" || somente13) && <Badge variant="secondary" className="ml-2">Ativos</Badge>}
+      </Button>
       <div className="flex rounded-md border border-border p-1"><Button type="button" variant={modo === "grade" ? "secondary" : "ghost"} size="sm" className="flex-1" onClick={() => setModo("grade")}><Grid2X2 className="mr-2 h-4 w-4" />Grade</Button><Button type="button" variant={modo === "lista" ? "secondary" : "ghost"} size="sm" className="flex-1" onClick={() => setModo("lista")}><List className="mr-2 h-4 w-4" />Lista</Button></div>
-    </CardContent></Card>
+    </div>
+    {filtrosAbertos && <Card id="filtros-guias"><CardHeader><CardTitle className="text-base">Filtros</CardTitle></CardHeader><CardContent className="grid items-center gap-3 md:grid-cols-4">
+      <Popover open={calendarioAberto} onOpenChange={setCalendarioAberto}>
+        <PopoverTrigger asChild><Button variant="outline" className="justify-start" aria-label="Filtrar por mês de emissão"><CalendarDays className="mr-2 h-4 w-4" />{mes === "todos" ? "Todos os meses" : mesBR(mes)}</Button></PopoverTrigger>
+        <PopoverContent align="start" className="w-72 space-y-3" aria-label="Calendário de meses">
+          <div className="flex items-center justify-between">
+            <Button variant="ghost" size="icon" aria-label="Ano anterior" onClick={() => setAnoCalendario(anoCalendario - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+            <span className="font-semibold" aria-live="polite">{anoCalendario}</span>
+            <Button variant="ghost" size="icon" aria-label="Próximo ano" onClick={() => setAnoCalendario(anoCalendario + 1)}><ChevronRight className="h-4 w-4" /></Button>
+          </div>
+          <div className="grid grid-cols-3 gap-2">{Array.from({ length: 12 }, (_, i) => {
+            const valor = `${anoCalendario}-${String(i + 1).padStart(2, "0")}`;
+            return <Button key={valor} variant={mes === valor ? "secondary" : "ghost"} aria-label={mesBR(valor)} aria-pressed={mes === valor} onClick={() => { setMes(valor); setCalendarioAberto(false); }}>{new Date(anoCalendario, i, 1).toLocaleDateString("pt-BR", { month: "short" })}</Button>;
+          })}</div>
+          <Button variant="outline" className="w-full" onClick={() => { setMes("todos"); setCalendarioAberto(false); }}>Todos os meses</Button>
+        </PopoverContent>
+      </Popover>
+      <Select value={orgao} onValueChange={setOrgao}><SelectTrigger aria-label="Filtrar por órgão"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os órgãos</SelectItem>{orgaos.map((item) => <SelectItem key={item.id} value={item.id}>{item.nome}</SelectItem>)}</SelectContent></Select>
+      <Select value={situacao} onValueChange={setSituacao}><SelectTrigger aria-label="Filtrar por situação"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todas as situações</SelectItem><SelectItem value="pendente">Pendente</SelectItem><SelectItem value="parcial">Parcial</SelectItem><SelectItem value="pago">Pago</SelectItem></SelectContent></Select>
+      <label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={somente13} onCheckedChange={(checked) => setSomente13(checked === true)} />Somente 13º Salário</label>
+      <Button variant="ghost" className="w-fit" onClick={() => { setMes("todos"); setOrgao("todos"); setSituacao("todos"); setSomente13(false); }}>Limpar filtros</Button>
+    </CardContent></Card>}
     {linhas.length > 0 && <div className="space-y-3">
       <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-muted-foreground">
         <CheckboxTodos todos={selecao.todos} parcial={selecao.parcial} onChange={selecao.alternarTodos} />
