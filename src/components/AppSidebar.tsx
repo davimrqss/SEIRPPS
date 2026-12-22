@@ -32,7 +32,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import logo from "@/assets/logo.png";
+import logo from "@/assets/meta-simbolo-negativo.png.asset.json";
 
 type NavigationItem = {
   to: string;
@@ -158,8 +158,8 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
       <div className="p-5 md:p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
           <img
-            src={logo}
-            alt="Logo PrevSys"
+            src={logo.url}
+            alt="Logo META"
             className="h-10 w-10 shrink-0 object-contain"
           />
           <div className="min-w-0">
@@ -212,7 +212,7 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
         </DropdownMenu>
 
         <div className="flex items-center gap-2 px-3 pt-3 border-t border-sidebar-border/60">
-          <img src={logo} alt="SEIRPPS" className="h-5 w-5 object-contain opacity-80" />
+          <img src={logo.url} alt="Logo META" className="h-5 w-5 object-contain" />
           <span className="text-[11px] text-sidebar-muted">SEIRPPS</span>
         </div>
       </div>

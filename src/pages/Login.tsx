@@ -4,7 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import logo from "@/assets/logo.png";
+import logo from "@/assets/meta-simbolo-cor.png.asset.json";
+import logoEscura from "@/assets/meta-simbolo-negativo.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -45,7 +46,8 @@ export default function Login() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center space-y-4">
           <div className="mx-auto w-20 h-20">
-            <img src={logo} alt="Logo" className="w-full h-full object-contain" />
+            <img src={logo.url} alt="Logo META" className="w-full h-full object-contain dark:hidden" />
+            <img src={logoEscura.url} alt="Logo META" className="hidden w-full h-full object-contain dark:block" />
           </div>
           <CardTitle className="text-2xl">SEIRPPS</CardTitle>
           <p className="text-sm text-muted-foreground">
