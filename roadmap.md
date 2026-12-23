@@ -1,4 +1,8 @@
 # Alterações solicitadas
+- [x] Corrigir sobreposição nos gráficos com vários meses.
+- [x] Adicionar gráfico de evolução no panorama mensal.
+- [x] Relatório com logo META, gráficos e páginas próprias por órgão.
+- [x] Conferir gráficos, download e páginas do PDF com dados de teste na prévia, sem alterar dados reais.
 - [x] Consolidar devidos e pagamentos por órgão e mês antes de calcular o saldo do Dashboard e do PDF.
 - [x] Lançar servidor e patronal juntos e editar pagamentos já registrados.
 - [x] Selecionar um, vários ou todos os meses da planilha, com datas próprias por mês.

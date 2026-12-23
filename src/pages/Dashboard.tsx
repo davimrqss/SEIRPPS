@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { CheckCircle, ChevronDown, Download, FileText, TrendingUp, UserRound, Building2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, XAxis, YAxis } from "recharts";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { Cell, Pie, PieChart } from "recharts";
+import { ValoresMensaisChart } from "@/components/ValoresMensaisChart";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCaixaAtiva } from "@/hooks/useCaixa";
@@ -26,9 +28,6 @@ const valoresConfig = {
   pago: { label: "Valores pagos", color: "hsl(var(--success))" },
   aberto: { label: "Valores em aberto", color: "hsl(var(--warning))" },
 } satisfies ChartConfig;
-
-const fmtCompacto = (valor: number) =>
-  `R$ ${Number(valor).toLocaleString("pt-BR", { notation: "compact", maximumFractionDigits: 1 })}`;
 
 export default function Dashboard() {
   const { activeCaixaId } = useAuth();
@@ -226,46 +225,27 @@ return (
       ))}
     </div>
 
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card>
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle className="text-base">Valores pagos e em aberto por mês</CardTitle>
         </CardHeader>
         <CardContent>
           {colunas.length ? (
-            <ChartContainer config={valoresConfig} className="h-80 w-full">
-              <BarChart data={colunas} accessibilityLayer margin={{ top: 28, left: 8, right: 8 }}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} />
-                <YAxis tickLine={false} axisLine={false} width={64} tickFormatter={(value) => fmtCompacto(Number(value))} />
-                <ChartTooltip content={<ChartTooltipContent formatter={(value, name) => (
-                  <div className="flex min-w-44 items-center justify-between gap-3">
-                    <span>{valoresConfig[name as keyof typeof valoresConfig]?.label}</span>
-                    <span className="font-mono font-medium tabular-nums">{fmtBRL(Number(value))}</span>
-                  </div>
-                )} />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="pago" fill="var(--color-pago)" radius={[4, 4, 0, 0]}>
-                  <LabelList dataKey="pago" position="top" className="fill-foreground" fontSize={11} fontWeight={600} formatter={(v: number) => (v > 0.009 ? fmtCompacto(v) : "")} />
-                </Bar>
-                <Bar dataKey="aberto" fill="var(--color-aberto)" radius={[4, 4, 0, 0]}>
-                  <LabelList dataKey="aberto" position="top" className="fill-foreground" fontSize={11} fontWeight={600} formatter={(v: number) => (v > 0.009 ? fmtCompacto(v) : "")} />
-                </Bar>
-              </BarChart>
-            </ChartContainer>
+            <ValoresMensaisChart dados={colunas} />
           ) : (
             <p className="py-20 text-center text-muted-foreground">Sem dados para exibir.</p>
           )}
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle className="text-base">Situação das guias</CardTitle>
         </CardHeader>
         <CardContent>
           {pizza.length ? (
-            <div className="grid items-center gap-4 sm:grid-cols-[1fr_1fr]">
+            <div className="grid items-center gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
               <div className="relative">
                 <ChartContainer config={valoresConfig} className="mx-auto aspect-square h-60">
                   <PieChart accessibilityLayer>
@@ -311,8 +291,8 @@ return (
       </Card>
     </div>
 
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+    <Card className="min-w-0">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="flex items-center gap-2">
           <TrendingUp className="h-5 w-5 text-primary" />
           Panorama mensal por órgão
@@ -322,25 +302,29 @@ return (
           variant="outline"
           size="sm"
           disabled={!relatorio.length}
-          onClick={() =>
-            downloadRelatorioMensal(
+          onClick={async () => {
+            try {
+            await downloadRelatorioMensal(
               relatorio,
               caixa?.nome ?? "Caixa de Previdência",
               mes === "todos" ? "todos-os-periodos" : mesBR(mes),
-            )
-          }
+            );
+            } catch { toast.error("Não foi possível gerar o relatório. Confira sua conexão e tente novamente."); }
+          }}
         >
           <Download className="mr-2 h-4 w-4" />
           Exportar PDF
         </Button>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="space-y-6">
         {!relatorio.length ? (
           <p className="py-8 text-center text-muted-foreground">
             Nenhuma guia encontrada para os filtros selecionados.
           </p>
         ) : (
+          <>
+          <ValoresMensaisChart dados={colunas} tipo="evolucao" />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[950px] text-sm">
               <thead>
@@ -419,6 +403,7 @@ return (
               </tbody>
             </table>
           </div>
+          </>
         )}
       </CardContent>
     </Card>
