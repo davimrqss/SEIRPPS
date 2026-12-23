@@ -46,5 +46,7 @@ export function ValoresMensaisChart({ dados, tipo = "colunas" }: {
       <div className="flex flex-wrap justify-center gap-4 text-xs">
         <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-success" />Valores pagos</span>
         <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-warning" />Valores em aberto</span>
+      </div>
+      </div>
   );
 }
