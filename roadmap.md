@@ -1,4 +1,6 @@
 # Alterações solicitadas
+- [x] Capa no modelo META com nome da caixa e faixa inferior; páginas por órgão com gráficos de pizza e linhas.
+- [x] Verificar capa, duas páginas com 12 meses, testes e exportação com logos na prévia usando dados fictícios.
 - [x] Corrigir sobreposição nos gráficos com vários meses.
 - [x] Adicionar gráfico de evolução no panorama mensal.
 - [x] Relatório com logo META, gráficos e páginas próprias por órgão.

@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import { fmtBRL } from "./format";
 import { urlToDataUrl } from "./guiaPdf";
 import metaLogo from "@/assets/meta-horizontal-cor.png.asset.json";
+import metaSimbolo from "@/assets/meta-simbolo-negativo.png.asset.json";
 
 export interface LinhaRelatorio {
   mes: string;
@@ -23,19 +24,18 @@ const verde: [number, number, number] = [30, 120, 95];
 const amarelo: [number, number, number] = [196, 130, 22];
 
 /** Cada órgão começa em página própria; períodos longos continuam em blocos de 12 meses. */
-export function buildRelatorioMensal(linhas: LinhaRelatorio[], caixaNome: string, periodo: string, logo?: string | null) {
+export function buildRelatorioMensal(linhas: LinhaRelatorio[], caixaNome: string, periodo: string, logo?: string | null, simbolo?: string | null) {
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
   doc.setProperties({ title: "Panorama previdenciário", author: "META" });
   const porOrgao = new Map<string, LinhaRelatorio[]>();
   linhas.forEach((linha) => porOrgao.set(linha.orgao, [...(porOrgao.get(linha.orgao) ?? []), linha]));
-  let primeira = true;
+  drawCapa(doc, caixaNome, periodo, logo, simbolo);
   for (const [orgao, rows] of porOrgao) {
     rows.sort((a, b) => a.mes.localeCompare(b.mes));
     const pago = rows.reduce((sum, l) => sum + l.pagoServidor + l.pagoPatronal, 0);
     const aberto = rows.reduce((sum, l) => sum + l.saldoServidor + l.saldoPatronal, 0);
     for (let inicio = 0; inicio < rows.length; inicio += 12) {
-      if (!primeira) doc.addPage();
-      primeira = false;
+      doc.addPage();
       const bloco = rows.slice(inicio, inicio + 12);
       if (logo) {
         const props = doc.getImageProperties(logo);
@@ -80,7 +80,7 @@ export function buildRelatorioMensal(linhas: LinhaRelatorio[], caixaNome: string
     }
   }
   const count = doc.getNumberOfPages();
-  for (let page = 1; page <= count; page++) {
+  for (let page = 2; page <= count; page++) {
     doc.setPage(page);
     doc.setDrawColor(215, 225, 220).line(36, 562, 806, 562);
     doc.setTextColor(90, 100, 100).setFont("helvetica", "normal").setFontSize(8);
@@ -90,42 +90,105 @@ export function buildRelatorioMensal(linhas: LinhaRelatorio[], caixaNome: string
   return doc;
 }
 
-function drawGrafico(doc: jsPDF, linhas: LinhaRelatorio[]) {
+function addLogo(doc: jsPDF, image: string, x: number, y: number, width: number, height: number) {
+  const props = doc.getImageProperties(image);
+  const scale = Math.min(width / props.width, height / props.height);
+  doc.addImage(image, "PNG", x, y, props.width * scale, props.height * scale);
+}
+
+function drawCapa(doc: jsPDF, caixaNome: string, periodo: string, logo?: string | null, simbolo?: string | null) {
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
+  if (logo) addLogo(doc, logo, 72, 56, 180, 56);
+  doc.setDrawColor(...verde).setLineWidth(3).line(72, 224, 114, 224);
+  doc.setTextColor(100, 110, 110).setFont("helvetica", "normal").setFontSize(10);
+  doc.text("RELATÓRIO PREVIDENCIÁRIO", 72, 249);
+  doc.setTextColor(16, 77, 68).setFont("helvetica", "bold").setFontSize(26);
+  const nome = doc.splitTextToSize(caixaNome, width - 144);
+  doc.text(nome, 72, 284);
+  const periodoY = 284 + nome.length * 30;
+  doc.setTextColor(...verde).setFontSize(14);
+  doc.text(periodo === "todos-os-periodos" ? "Todos os períodos" : periodo, 72, periodoY);
+  doc.setTextColor(100, 110, 110).setFont("helvetica", "normal").setFontSize(9);
+  doc.text("Panorama de recolhimentos · Referência: data de emissão", 72, periodoY + 22);
+  const faixaY = height - 120;
+  doc.setFillColor(16, 77, 68).rect(0, faixaY, width, 120, "F");
+  doc.setFillColor(37, 178, 178).rect(0, faixaY, width, 3, "F");
+  if (simbolo) addLogo(doc, simbolo, 72, faixaY + 30, 52, 60);
+  doc.setTextColor(255, 255, 255).setFontSize(8);
+  doc.text("Elaborado por", 146, faixaY + 43);
+  doc.setFont("helvetica", "bold").setFontSize(10);
+  doc.text("META CONSULTORIA DE INVESTIMENTOS", 146, faixaY + 61);
   doc.setFont("helvetica", "normal").setFontSize(8);
-  doc.setFillColor(...verde).rect(36, 160, 8, 8, "F");
-  doc.setTextColor(40, 50, 55).text("Valores pagos", 48, 167);
-  doc.setFillColor(...amarelo).rect(145, 160, 8, 8, "F");
-  doc.text("Valores em aberto", 157, 167);
-  const x = 95, y = 191, width = 705, height = 80;
-  const max = Math.max(1, ...linhas.flatMap((l) => [l.pagoServidor + l.pagoPatronal, l.saldoServidor + l.saldoPatronal])) * 1.25;
+  doc.text("SEIRPPS · Gestão previdenciária", 146, faixaY + 77);
+  doc.text(`Emitido em ${new Date().toLocaleDateString("pt-BR")}`, width - 72, faixaY + 77, { align: "right" });
+}
+
+function drawGrafico(doc: jsPDF, linhas: LinhaRelatorio[]) {
+  doc.setTextColor(30, 45, 50).setFont("helvetica", "bold").setFontSize(9);
+  doc.text("Distribuição dos valores", 36, 172);
+  doc.text("Evolução mensal dos recolhimentos", 302, 172);
+  const pago = linhas.reduce((s, l) => s + l.pagoServidor + l.pagoPatronal, 0);
+  const aberto = linhas.reduce((s, l) => s + l.saldoServidor + l.saldoPatronal, 0);
+  const total = pago + aberto;
+  const cx = 92, cy = 227, radius = 42;
+  if (total > 0) {
+    let start = -Math.PI / 2;
+    [pago, aberto].forEach((value, index) => {
+      if (value <= 0) return;
+      const angle = value / total * Math.PI * 2;
+      const steps = Math.max(2, Math.ceil(angle * 24));
+      const points: [number, number][] = [[radius * Math.cos(start), radius * Math.sin(start)]];
+      let px = points[0][0], py = points[0][1];
+      for (let step = 1; step <= steps; step++) {
+        const a = start + angle * step / steps;
+        const nx = radius * Math.cos(a), ny = radius * Math.sin(a);
+        points.push([nx - px, ny - py]);
+        px = nx; py = ny;
+      }
+      points.push([-px, -py]);
+      doc.setFillColor(...(index === 0 ? verde : amarelo)).lines(points, cx, cy, [1, 1], "F", true);
+      start += angle;
+    });
+  } else {
+    doc.setFillColor(230, 236, 233).circle(cx, cy, radius, "F");
+  }
+  doc.setFont("helvetica", "normal").setFontSize(7);
+  [pago, aberto].forEach((value, i) => {
+    const y = 206 + i * 37;
+    doc.setFillColor(...(i === 0 ? verde : amarelo)).rect(145, y - 6, 7, 7, "F");
+    doc.setTextColor(50, 65, 65).text(i === 0 ? "Valores pagos" : "Valores em aberto", 157, y);
+    doc.setFont("helvetica", "bold").text(fmtBRL(value), 157, y + 12);
+    doc.setFont("helvetica", "normal").text(`${total ? (value / total * 100).toFixed(1).replace(".", ",") : "0"}%`, 157, y + 23);
+  });
+  const x = 346, y = 204, width = 448, height = 66;
+  const max = Math.max(1, ...linhas.flatMap((l) => [l.pagoServidor + l.pagoPatronal, l.saldoServidor + l.saldoPatronal])) * 1.15;
   for (let tick = 0; tick <= 2; tick++) {
     const ty = y + height - tick * height / 2;
-    doc.setDrawColor(225, 232, 229).line(x, ty, x + width, ty);
-    doc.setTextColor(90, 100, 100).setFontSize(7).text(`R$ ${compacto(max * tick / 2)}`, x - 8, ty + 2, { align: "right" });
+    doc.setDrawColor(225, 232, 229).setLineWidth(0.5).line(x, ty, x + width, ty);
+    doc.setTextColor(90, 100, 100).setFontSize(7).text(compacto(max * tick / 2), x - 7, ty + 2, { align: "right" });
   }
-  const slot = width / linhas.length;
-  const bar = Math.min(24, slot * 0.3);
-  linhas.forEach((l, i) => {
-    const center = x + slot * (i + 0.5);
-    const values = [l.pagoServidor + l.pagoPatronal, l.saldoServidor + l.saldoPatronal];
-    values.forEach((v, j) => {
-      const bx = center + (j === 0 ? -bar - 2 : 2);
-      const h = Math.max(0, v) / max * height;
-      doc.setFillColor(...(j === 0 ? verde : amarelo)).rect(bx, y + height - h, bar, h, "F");
-      if (v > 0.009) {
-        doc.setTextColor(40, 50, 55).setFontSize(6.5);
-        // Alternar a altura impede que duas etiquetas semelhantes se encostem.
-        doc.text(compacto(v), bx + bar / 2, y + height - h - (j === 0 ? 5 : 14), { align: "center" });
+  [verde, amarelo].forEach((color, j) => {
+    doc.setDrawColor(...color).setFillColor(...color).setLineWidth(1.8);
+    let previous: [number, number] | null = null;
+    linhas.forEach((l, i) => {
+      const px = linhas.length === 1 ? x + width / 2 : x + width * i / (linhas.length - 1);
+      const value = j === 0 ? l.pagoServidor + l.pagoPatronal : l.saldoServidor + l.saldoPatronal;
+      const py = y + height - Math.max(0, value) / max * height;
+      if (previous) doc.line(previous[0], previous[1], px, py);
+      doc.circle(px, py, 2.5, "F");
+      previous = [px, py];
+      if (j === 0) {
+        doc.setTextColor(90, 100, 100).setFontSize(6.5).text(mesBR(l.mes), px, 284, { align: "center" });
       }
     });
-    doc.setTextColor(90, 100, 100).setFontSize(7).text(mesBR(l.mes), center, 284, { align: "center" });
   });
-  doc.setFontSize(7).text("Valores em R$ · Detalhamento completo na tabela abaixo", 36, 300);
+  doc.setTextColor(90, 100, 100).setFontSize(7).text("Valores em R$ · Valores completos na tabela abaixo · Gráficos referentes aos meses desta página", 36, 300);
 }
 
 export async function downloadRelatorioMensal(linhas: LinhaRelatorio[], caixaNome: string, periodo: string) {
-  const logo = await urlToDataUrl(metaLogo.url);
-  if (!logo) throw new Error("Não foi possível carregar a logo do relatório. Tente novamente.");
-  const doc = buildRelatorioMensal(linhas, caixaNome, periodo, logo);
+  const [logo, simbolo] = await Promise.all([urlToDataUrl(metaLogo.url), urlToDataUrl(metaSimbolo.url)]);
+  if (!logo || !simbolo) throw new Error("Não foi possível carregar a logo do relatório. Tente novamente.");
+  const doc = buildRelatorioMensal(linhas, caixaNome, periodo, logo, simbolo);
   doc.save(`panorama-previdenciario-${periodo.replace(/\s+/g, "-").toLowerCase()}.pdf`);
 }
